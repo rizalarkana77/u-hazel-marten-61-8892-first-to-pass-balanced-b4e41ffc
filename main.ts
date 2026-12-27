@@ -15,12 +15,13 @@ const id = inputName.slice(0, -3);
 const data = readFileSync(`/input/${inputName}`);
 
 const LF = 0x0a;
-const OPEN_TO_CLOSE: Record<number, number> = {
-  0x28: 0x29, // ( -> )
-  0x5b: 0x5d, // [ -> ]
-  0x7b: 0x7d, // { -> }
-};
-const CLOSERS = new Set([0x29, 0x5d, 0x7d]);
+// One lookup per byte: the matching closer for an opener, -1 for a closer,
+// 0 for every other byte. A flat table keeps the 12 MB scan branch-light.
+const KIND = new Int16Array(256);
+KIND[0x28] = 0x29; // ( -> )
+KIND[0x5b] = 0x5d; // [ -> ]
+KIND[0x7b] = 0x7d; // { -> }
+KIND[0x29] = KIND[0x5d] = KIND[0x7d] = -1;
 
 const verdicts: string[] = [];
 const stack: number[] = [];
@@ -34,9 +35,9 @@ for (let i = 0; i < data.length; i++) {
     ok = true;
   } else if (!ok) {
     continue; // verdict already false; still need to find the line end
-  } else if (OPEN_TO_CLOSE[byte] !== undefined) {
-    stack.push(OPEN_TO_CLOSE[byte]);
-  } else if (CLOSERS.has(byte)) {
+  } else if (KIND[byte] > 0) {
+    stack.push(KIND[byte]);
+  } else if (KIND[byte] < 0) {
     if (stack.pop() !== byte) ok = false;
   }
 }
